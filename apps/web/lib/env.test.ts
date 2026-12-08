@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getPublicEnv, parsePublicEnv } from "./env";
+import { getPublicEnv, parsePublicEnv, parseSentryEnv } from "./env";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -56,5 +56,39 @@ describe("getPublicEnv", () => {
     expect(() => getPublicEnv()).toThrow(
       /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/,
     );
+  });
+});
+
+describe("parseSentryEnv", () => {
+  const dsn = "https://abc123@o1.ingest.us.sentry.io/42";
+
+  it("fails naming NEXT_PUBLIC_SENTRY_DSN in production without it", () => {
+    expect(() =>
+      parseSentryEnv({
+        VERCEL_ENV: "production",
+        NEXT_PUBLIC_SENTRY_DSN: undefined,
+      }),
+    ).toThrow(/NEXT_PUBLIC_SENTRY_DSN/);
+  });
+
+  it.each([
+    ["preview", "preview"],
+    [undefined, "development"],
+  ])("runs without Sentry when VERCEL_ENV is %s", (vercelEnv, environment) => {
+    expect(
+      parseSentryEnv({ VERCEL_ENV: vercelEnv, NEXT_PUBLIC_SENTRY_DSN: "" }),
+    ).toEqual({ dsn: undefined, environment });
+  });
+
+  it("returns the DSN and the environment when they are valid", () => {
+    expect(
+      parseSentryEnv({ VERCEL_ENV: "production", NEXT_PUBLIC_SENTRY_DSN: dsn }),
+    ).toEqual({ dsn, environment: "production" });
+  });
+
+  it("fails naming NEXT_PUBLIC_SENTRY_DSN when it is not a URL", () => {
+    expect(() =>
+      parseSentryEnv({ VERCEL_ENV: "preview", NEXT_PUBLIC_SENTRY_DSN: "dsn" }),
+    ).toThrow(/NEXT_PUBLIC_SENTRY_DSN/);
   });
 });

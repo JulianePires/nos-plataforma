@@ -14,6 +14,7 @@
     "@nos/db": "workspace:*",
     "@nos/pricing": "workspace:*",
     "@nos/seixu": "workspace:*",
+    "@sentry/nextjs": "10.78.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.0",
     "next": "16.3.8",

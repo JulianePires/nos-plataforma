@@ -1,0 +1,172 @@
+import type { Event } from "@sentry/nextjs";
+import { describe, expect, it } from "vitest";
+import { scrubEvent, scrubLog, sentryOptions } from "./sentry";
+
+describe("scrubEvent", () => {
+  it("removes token_hash and code from the request, keeping other params", () => {
+    const event: Event = {
+      request: {
+        url: "https://app.nos.dev/auth/confirm?token_hash=secret&type=email&next=%2Fportal",
+        query_string: "token_hash=secret&type=email&next=%2Fportal",
+        headers: {
+          Referer: "https://app.nos.dev/auth/callback?code=abc&state=1",
+          "User-Agent": "test",
+        },
+      },
+    };
+
+    expect(scrubEvent(event).request).toEqual({
+      url: "https://app.nos.dev/auth/confirm?type=email&next=%2Fportal",
+      query_string: "type=email&next=%2Fportal",
+      headers: {
+        Referer: "https://app.nos.dev/auth/callback?state=1",
+        "User-Agent": "test",
+      },
+    });
+  });
+
+  it("handles query_string as pairs and as an object", () => {
+    expect(
+      scrubEvent({
+        request: {
+          query_string: [
+            ["code", "abc"],
+            ["aba", "1"],
+          ],
+        },
+      }).request.query_string,
+    ).toEqual([["aba", "1"]]);
+    expect(
+      scrubEvent({ request: { query_string: { token_hash: "x", aba: "1" } } })
+        .request.query_string,
+    ).toEqual({ aba: "1" });
+  });
+
+  it("scrubs URLs in breadcrumbs", () => {
+    const event = scrubEvent({
+      breadcrumbs: [
+        {
+          category: "navigation",
+          data: {
+            from: "/auth/confirm?token_hash=secret",
+            to: "/portal",
+          },
+        },
+        { category: "fetch", data: { url: "https://x.dev/a?code=1&b=2" } },
+      ],
+    });
+
+    expect(event.breadcrumbs.map((crumb) => crumb.data)).toEqual([
+      { from: "/auth/confirm", to: "/portal" },
+      { url: "https://x.dev/a?b=2" },
+    ]);
+  });
+
+  it("keeps only the user id", () => {
+    expect(
+      scrubEvent({
+        user: {
+          id: "user-1",
+          email: "cliente@nos.local",
+          username: "Cliente",
+          ip_address: "203.0.113.7",
+        },
+      }).user,
+    ).toEqual({ id: "user-1" });
+    expect(scrubEvent({ user: { email: "x@y.z" } }).user).toBeUndefined();
+  });
+
+  it("leaves an event without URLs or user untouched", () => {
+    expect(scrubEvent({ message: "boom" })).toEqual({ message: "boom" });
+  });
+});
+
+describe("sentryOptions", () => {
+  it.each([
+    ["production", 0.1],
+    ["preview", 1],
+  ])(
+    "samples %s traces at %d, without default PII and with logs",
+    (environment, rate) => {
+      const options = sentryOptions({
+        dsn: "https://k@o1.ingest.sentry.io/1",
+        environment,
+      });
+
+      expect(options).toMatchObject({
+        environment,
+        tracesSampleRate: rate,
+        sendDefaultPii: false,
+        enableLogs: true,
+      });
+      expect(options.beforeSend).toBe(scrubEvent);
+    },
+  );
+});
+
+describe("scrubEvent on transactions", () => {
+  it("removes token_hash and code from span attributes", () => {
+    const event = scrubEvent({
+      type: "transaction",
+      contexts: {
+        trace: {
+          trace_id: "t",
+          span_id: "s",
+          data: {
+            "url.full":
+              "https://app.nos.dev/auth/confirm?token_hash=secret&type=email",
+            "http.target": "/auth/callback?code=abc&state=1",
+            "url.query": "?code=abc&state=1",
+            "http.query": "token_hash=secret",
+            "http.method": "GET",
+          },
+        },
+      },
+      spans: [
+        {
+          span_id: "c",
+          trace_id: "t",
+          start_timestamp: 0,
+          data: { "http.url": "https://x.dev/a?code=1&b=2", "db.system": "pg" },
+        },
+      ],
+    });
+
+    expect(event.contexts.trace.data).toEqual({
+      "url.full": "https://app.nos.dev/auth/confirm?type=email",
+      "http.target": "/auth/callback?state=1",
+      "url.query": "state=1",
+      "http.query": "",
+      "http.method": "GET",
+    });
+    expect(event.spans[0]?.data).toEqual({
+      "http.url": "https://x.dev/a?b=2",
+      "db.system": "pg",
+    });
+  });
+});
+
+describe("scrubLog", () => {
+  it("filters token_hash and code in the message and string attributes", () => {
+    expect(
+      scrubLog({
+        level: "error",
+        message: "failed GET /auth/confirm?token_hash=secret&type=email",
+        attributes: { url: "/auth/callback?code=abc", status: 500 },
+      }),
+    ).toEqual({
+      level: "error",
+      message: "failed GET /auth/confirm?token_hash=[Filtered]&type=email",
+      attributes: { url: "/auth/callback?code=[Filtered]", status: 500 },
+    });
+  });
+
+  it("is wired as beforeSendLog", () => {
+    expect(
+      sentryOptions({
+        dsn: "https://k@o1.ingest.sentry.io/1",
+        environment: "preview",
+      }).beforeSendLog,
+    ).toBe(scrubLog);
+  });
+});
