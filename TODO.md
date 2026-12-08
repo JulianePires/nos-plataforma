@@ -26,3 +26,4 @@ Progresso e próximos passos da plataforma. Atualizado a cada card (regra do `CL
 - [ ] Fechamento da S1: conferir o alerta de erro novo do Sentry no e-mail
 - [ ] S2: login com Google (NOS-18), e2e com Playwright para o agente `qa`, SMTP próprio antes do primeiro convite
 - [ ] Usuário no escopo do Sentry no navegador (sugestão da revisão do #42, fora do NOS-19)
+- [ ] Monitoramento de IA no Sentry junto com a primeira feature de IA (backlog)
