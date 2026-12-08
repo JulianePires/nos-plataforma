@@ -76,6 +76,12 @@ describe("scrubEvent", () => {
     expect(scrubEvent({ user: { email: "x@y.z" } }).user).toBeUndefined();
   });
 
+  it("keeps everything after a second ? or # in the URL", () => {
+    expect(
+      scrubEvent({ request: { url: "/a?b=1?c=2&code=x#h#i" } }).request.url,
+    ).toBe("/a?b=1%3Fc%3D2#h#i");
+  });
+
   it("leaves an event without URLs or user untouched", () => {
     expect(scrubEvent({ message: "boom" })).toEqual({ message: "boom" });
   });
@@ -102,6 +108,18 @@ describe("sentryOptions", () => {
       expect(options.beforeSend).toBe(scrubEvent);
     },
   );
+
+  // The SDK filters URLs it collects itself (e.g. contexts.nextjs.request_path) before beforeSend runs.
+  it("denies token_hash and code in URLs the SDK collects", () => {
+    const options = sentryOptions({
+      dsn: "https://k@o1.ingest.sentry.io/1",
+      environment: "preview",
+    });
+
+    expect(options.dataCollection).toEqual({
+      urlQueryParams: { deny: ["token_hash", "code"] },
+    });
+  });
 });
 
 describe("scrubEvent on transactions", () => {

@@ -24,7 +24,7 @@ O app vai para produção sem nenhuma visão de erros, traces ou métricas. Dev 
 - **Sem DSN, o Sentry não inicializa:** o dev local e o CI sobem sem Sentry. O `NEXT_PUBLIC_SENTRY_DSN` é obrigatório só quando `VERCEL_ENV=production`, e a validação do env falha citando a variável.
 - **Envio pelo túnel:** os eventos do navegador vão por `tunnelRoute: "/monitoring"`, na mesma origem, para não serem bloqueados por adblock. O `matcher` do `proxy.ts` exclui `/monitoring`.
 - **Release e source maps:** a release é detectada pelo plugin do Sentry a partir do commit da Vercel. Os source maps só sobem no build da Vercel (com `SENTRY_AUTH_TOKEN`) e são apagados do bundle público depois do upload.
-- **Usuário só pelo id:** o usuário entra no escopo só pelo `id` do Supabase (`sendDefaultPii: false`). O `beforeSend` mantém só o `id` e remove `token_hash` (magic link) e `code` (OAuth) de URLs, query strings, referer e breadcrumbs.
+- **Usuário só pelo id:** o usuário entra no escopo só pelo `id` do Supabase (`sendDefaultPii: false`). O `beforeSend` mantém só o `id` e remove `token_hash` (magic link) e `code` (OAuth) de URLs, query strings, referer e breadcrumbs. As URLs que o próprio SDK coleta (como o `request_path` do `captureRequestError`) passam por `dataCollection.urlQueryParams` com os mesmos dois parâmetros na lista de bloqueio.
 - **Replay:** só quando há erro, com todo texto e input mascarados.
 - **Logs:** `console.warn` e `console.error` do servidor viram logs no Sentry.
 - **Cota esgotada:** perde dados do resto do mês. Aceitável no volume atual; reavaliar se a cota acabar com frequência.

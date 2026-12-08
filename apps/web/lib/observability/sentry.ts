@@ -12,11 +12,13 @@ function scrubSearch(search: string): string {
 }
 
 function scrubUrl(url: string): string {
-  const [beforeHash = "", hash] = url.split("#", 2);
-  const [path = "", search] = beforeHash.split("?", 2);
-  if (search === undefined) return url;
-  const kept = scrubSearch(search);
-  return `${path}${kept ? `?${kept}` : ""}${hash === undefined ? "" : `#${hash}`}`;
+  const hashAt = url.indexOf("#");
+  const beforeHash = hashAt === -1 ? url : url.slice(0, hashAt);
+  const hash = hashAt === -1 ? "" : url.slice(hashAt);
+  const queryAt = beforeHash.indexOf("?");
+  if (queryAt === -1) return url;
+  const kept = scrubSearch(beforeHash.slice(queryAt + 1));
+  return `${beforeHash.slice(0, queryAt)}${kept ? `?${kept}` : ""}${hash}`;
 }
 
 type QueryString = NonNullable<Event["request"]>["query_string"];
@@ -108,6 +110,7 @@ export function sentryOptions({ dsn, environment }: SentryEnv) {
     environment,
     tracesSampleRate: environment === "production" ? 0.1 : 1,
     sendDefaultPii: false,
+    dataCollection: { urlQueryParams: { deny: SECRET_PARAMS } },
     enableLogs: true,
     beforeSend: scrubEvent,
     beforeSendTransaction: scrubEvent,
