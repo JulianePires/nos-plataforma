@@ -117,7 +117,9 @@ describe("sentryOptions", () => {
     });
 
     expect(options.dataCollection).toEqual({
-      urlQueryParams: { deny: ["token_hash", "code"] },
+      urlQueryParams: {
+        deny: ["token_hash", "code", "access_token", "refresh_token"],
+      },
     });
   });
 });
@@ -186,5 +188,74 @@ describe("scrubLog", () => {
         environment: "preview",
       }).beforeSendLog,
     ).toBe(scrubLog);
+  });
+});
+
+describe("scrubEvent credentials outside the query string", () => {
+  it("drops Cookie and Authorization headers and request cookies", () => {
+    const request = scrubEvent({
+      request: {
+        headers: {
+          Cookie: "sb-ref-auth-token=secret",
+          authorization: "Bearer secret",
+          "User-Agent": "test",
+        },
+        cookies: { "sb-ref-auth-token": "secret" },
+      },
+    }).request;
+
+    expect(request).toEqual({ headers: { "User-Agent": "test" } });
+  });
+
+  it("scrubs secret params in the URL fragment", () => {
+    expect(
+      scrubEvent({
+        request: {
+          url: "/portal#access_token=a&refresh_token=b&type=magiclink",
+        },
+      }).request.url,
+    ).toBe("/portal#type=magiclink");
+    expect(
+      scrubEvent({ request: { url: "/docs#section-2" } }).request.url,
+    ).toBe("/docs#section-2");
+  });
+
+  it("filters URLs inside the message and exception values", () => {
+    const event = scrubEvent({
+      message: "fetch failed: /auth/confirm?token_hash=secret",
+      exception: {
+        values: [{ type: "Error", value: "bad redirect /cb?code=abc&x=1" }],
+      },
+    });
+
+    expect(event.message).toBe(
+      "fetch failed: /auth/confirm?token_hash=[Filtered]",
+    );
+    expect(event.exception.values[0]?.value).toBe(
+      "bad redirect /cb?code=[Filtered]&x=1",
+    );
+  });
+});
+
+describe("scrubLog credentials in other shapes", () => {
+  it("filters attributes named after a secret", () => {
+    expect(
+      scrubLog({
+        level: "warn",
+        message: "callback",
+        attributes: { code: "abc", token_hash: "secret", step: 2 },
+      }).attributes,
+    ).toEqual({ code: "[Filtered]", token_hash: "[Filtered]", step: 2 });
+  });
+
+  it("filters JSON and percent-encoded forms in text", () => {
+    expect(
+      scrubLog({
+        level: "error",
+        message: '{"code":"abc","next":"/portal"} /cb?token%5Fhash=secret',
+      }).message,
+    ).toBe(
+      '{"code":"[Filtered]","next":"/portal"} /cb?token%5Fhash=[Filtered]',
+    );
   });
 });

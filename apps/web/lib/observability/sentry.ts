@@ -2,8 +2,10 @@ import type { Breadcrumb, Event } from "@sentry/nextjs";
 import * as Sentry from "@sentry/nextjs";
 import type { SentryEnv } from "../env";
 
-// token_hash (magic link) and code (OAuth) are one-time credentials: whoever holds them signs in.
-const SECRET_PARAMS = ["token_hash", "code"];
+// Whoever holds these signs in: token_hash (magic link), code (OAuth) and the session tokens
+// Supabase puts in the URL fragment on the implicit flow.
+const SECRET_PARAMS = ["token_hash", "code", "access_token", "refresh_token"];
+const SECRET_HEADERS = ["cookie", "authorization"];
 
 function scrubSearch(search: string): string {
   const params = new URLSearchParams(search);
@@ -11,14 +13,21 @@ function scrubSearch(search: string): string {
   return params.toString();
 }
 
+// A fragment is only treated as params when it looks like "a=b"; "#section-2" stays as is.
+function scrubFragment(fragment: string): string {
+  if (!fragment.includes("=")) return `#${fragment}`;
+  const kept = scrubSearch(fragment);
+  return kept ? `#${kept}` : "";
+}
+
 function scrubUrl(url: string): string {
   const hashAt = url.indexOf("#");
   const beforeHash = hashAt === -1 ? url : url.slice(0, hashAt);
-  const hash = hashAt === -1 ? "" : url.slice(hashAt);
+  const fragment = hashAt === -1 ? "" : scrubFragment(url.slice(hashAt + 1));
   const queryAt = beforeHash.indexOf("?");
-  if (queryAt === -1) return url;
+  if (queryAt === -1) return `${beforeHash}${fragment}`;
   const kept = scrubSearch(beforeHash.slice(queryAt + 1));
-  return `${beforeHash.slice(0, queryAt)}${kept ? `?${kept}` : ""}${hash}`;
+  return `${beforeHash.slice(0, queryAt)}${kept ? `?${kept}` : ""}${fragment}`;
 }
 
 type QueryString = NonNullable<Event["request"]>["query_string"];
@@ -66,13 +75,30 @@ export function scrubEvent<T extends Event>(event: T): T {
     }
     if (request.headers) {
       request.headers = Object.fromEntries(
-        Object.entries(request.headers).map(([name, value]) => [
-          name,
-          name.toLowerCase() === "referer" ? scrubUrl(value) : value,
-        ]),
+        Object.entries(request.headers)
+          .filter(([name]) => !SECRET_HEADERS.includes(name.toLowerCase()))
+          .map(([name, value]) => [
+            name,
+            name.toLowerCase() === "referer" ? scrubUrl(value) : value,
+          ]),
       );
     }
+    // The Supabase session lives in a cookie.
+    delete request.cookies;
     scrubbed.request = request;
+  }
+
+  if (typeof event.message === "string") {
+    scrubbed.message = scrubText(event.message);
+  }
+
+  if (event.exception?.values) {
+    scrubbed.exception = {
+      ...event.exception,
+      values: event.exception.values.map((value) =>
+        value.value ? { ...value, value: scrubText(value.value) } : value,
+      ),
+    };
   }
 
   if (event.breadcrumbs) {
@@ -124,9 +150,23 @@ export function identifyUser(id: string | null): void {
 
 type Log = Parameters<NonNullable<Sentry.BrowserOptions["beforeSendLog"]>>[0];
 
-// Logs skip beforeSend and are free text, so secrets are masked wherever "name=value" shows up.
+// "_" may arrive percent-encoded (%5F) when the URL was encoded twice.
+const SECRET_NAME = SECRET_PARAMS.map((name) =>
+  name.replace("_", "(?:_|%5F)"),
+).join("|");
+const SECRET_PAIR = new RegExp(`\\b(${SECRET_NAME})=[^&#\\s"']*`, "gi");
+const SECRET_JSON = new RegExp(`"(${SECRET_NAME})"\\s*:\\s*"[^"]*"`, "gi");
+
+// Messages and logs are free text, so secrets are masked as "name=value" or JSON "name":"value".
 function scrubText(text: string): string {
-  return text.replace(/\b(token_hash|code)=[^&#\s"']*/g, "$1=[Filtered]");
+  return text
+    .replace(SECRET_PAIR, "$1=[Filtered]")
+    .replace(SECRET_JSON, '"$1":"[Filtered]"');
+}
+
+function scrubAttribute(name: string, value: unknown): unknown {
+  if (SECRET_PARAMS.includes(name)) return "[Filtered]";
+  return typeof value === "string" ? scrubText(value) : value;
 }
 
 export function scrubLog(log: Log): Log {
@@ -134,7 +174,7 @@ export function scrubLog(log: Log): Log {
     ? Object.fromEntries(
         Object.entries(log.attributes).map(([name, value]) => [
           name,
-          typeof value === "string" ? scrubText(value) : value,
+          scrubAttribute(name, value),
         ]),
       )
     : log.attributes;
