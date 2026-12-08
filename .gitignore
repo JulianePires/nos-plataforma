@@ -41,3 +41,9 @@ supabase/.branches
 
 # Claude Code (configuração local de cada pessoa)
 .claude/settings.local.json
+
+# QA na tela (agente qa do nos-core): evidências locais
+.nos-qa/
+
+# Pacotes gerados pelo Claude (nos-ai-kit), fora do repo
+Claude outputs/

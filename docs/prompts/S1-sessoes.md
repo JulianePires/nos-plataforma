@@ -4,7 +4,7 @@ A S1 entrega o acesso e a observabilidade: sessão, perfis, login sem senha, a r
 
 O login com Google (NOS-18) saiu para a S2 para abrir espaço para a observabilidade. Mesmo assim a sprint passa das 10 h: se apertar, o NOS-20 (métricas) é o próximo a ir para a S2. O Sentry fica, porque é ele que mostra os erros em produção.
 
-Ciclo de cada card, igual ao da S0: `/card` → você aprova → `/tdd` → `/review` → `/pr`. Entre cards, `/clear`.
+Ciclo de cada card, igual ao da S0: `/nos-core:card` → você aprova → `/nos-core:tdd` → `/nos-core:review` → `/nos-core:pr`. Entre cards, `/clear`.
 
 | Card | Spec | h |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Confirme em até 8 linhas: a ordem dos cards, que os 4 itens do backlog com dest
 
 **Card 01 · pgTAP no CI**
 ```text
-/card docs/specs/S1/01-pgtap-ci.md
+/nos-core:card docs/specs/S1/01-pgtap-ci.md
 ```
 Para provar os bloqueios sem sujar a `main`:
 ```text
@@ -48,7 +48,7 @@ Depois do merge: marque `db` como check obrigatório na `main`.
 **Card 02 · Sessão e publishable key**
 ```text
 /clear
-/card docs/specs/S1/02-session-publishable-key.md
+/nos-core:card docs/specs/S1/02-session-publishable-key.md
 ```
 Se ele quiser redirecionar no proxy:
 ```text
@@ -58,7 +58,7 @@ Proxy só renova sessão. Autorização fica nos layouts (card 05), conforme a s
 **Card 08 · Sentry**
 ```text
 /clear
-/card docs/specs/S1/08-sentry.md
+/nos-core:card docs/specs/S1/08-sentry.md
 ```
 Para provar o envio sem deixar rota de teste na `main`:
 ```text
@@ -76,7 +76,7 @@ Só o id do Supabase. Sem PII, conforme a spec e o ADR 0011.
 **Card 03 · `profiles` e seed**
 ```text
 /clear
-/card docs/specs/S1/03-profiles.md
+/nos-core:card docs/specs/S1/03-profiles.md
 ```
 Na revisão do plano, confira a tripla do ADR 0007 (RLS + policy + GRANT) e o `grant update (full_name)`. Se ele propuser uma função `is_staff()` agora:
 ```text
@@ -90,7 +90,7 @@ update public.profiles set role = 'admin' where id = (select id from auth.users 
 **Card 04 · Magic link e logout**
 ```text
 /clear
-/card docs/specs/S1/04-magic-link-login.md
+/nos-core:card docs/specs/S1/04-magic-link-login.md
 ```
 Para testar no local:
 ```text
@@ -105,7 +105,7 @@ Depois do merge (você): colar o template `supabase/templates/magic-link.html` n
 **Card 05 · Acesso por área**
 ```text
 /clear
-/card docs/specs/S1/05-route-guards.md
+/nos-core:card docs/specs/S1/05-route-guards.md
 ```
 Se ele espalhar regra de acesso pelos layouts:
 ```text
@@ -115,7 +115,7 @@ A regra mora só em resolveAccess. Os layouts chamam a função e fazem o redire
 **Card 06 · Layout base**
 ```text
 /clear
-/card docs/specs/S1/06-app-shell.md
+/nos-core:card docs/specs/S1/06-app-shell.md
 ```
 Se quiser conferir a referência visual sem gastar contexto:
 ```text
@@ -125,7 +125,7 @@ Não abra o protótipo inteiro. Siga a spec: sidebar de 232 px, marcador lateral
 **Card 09 · Métricas OpenTelemetry** (segundo a cortar; se a semana apertar, vai para a S2)
 ```text
 /clear
-/card docs/specs/S1/09-otel-metrics.md
+/nos-core:card docs/specs/S1/09-otel-metrics.md
 ```
 Se ele quiser usar e-mail, id de usuário ou URL como atributo de métrica:
 ```text
@@ -169,7 +169,7 @@ Depois, mova os cards no quadro do Notion.
 ## Frases úteis no meio do caminho
 | Situação | Diga |
 | --- | --- |
-| Ele começou a codar sem plano | `Pare. Volte ao /card e espere aprovação.` |
+| Ele começou a codar sem plano | `Pare. Volte ao /nos-core:card e espere aprovação.` |
 | Usou `getSession()` no servidor | `getSession não valida o token. Troque por getClaims, conforme a spec.` |
 | Tabela sem GRANT ou sem teste | `Falta a tripla do ADR 0007 e o pgTAP. Sem isso não tem merge.` |
 | Abstração demais | `Isso tem um uso só. Inline e remova a abstração.` |

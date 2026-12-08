@@ -90,7 +90,7 @@ Funcionalidade: Erros visíveis em produção
 
 ---
 
-## Conteúdo do ADR 0011 (para o `/adr`)
+## Conteúdo do ADR 0011 (para o `/nos-core:adr`)
 - **Decisão:** a instrumentação do código usa a API do OpenTelemetry (`@opentelemetry/api`) para spans e métricas próprias, o que mantém o código livre de fornecedor. O Sentry (plano Developer, gratuito) recebe erros, traces e logs: o SDK do Sentry para Next.js já roda sobre OpenTelemetry e captura os spans criados pela API. O Grafana Cloud (plano Free) recebe as métricas via OTLP e guarda dashboards e alertas.
 - **Sem custo:** nenhuma das duas contas tem cartão cadastrado; quando a cota acaba, os dados novos são descartados até o próximo mês, sem cobrança. Amostragem de traces em 10% em produção.
 - **Cotas de referência (nov/2026):** Sentry Developer com 1 usuário, 5 mil erros, 5 milhões de spans, 5 GB de logs, 50 replays, 1 monitor de uptime, 1 cron e 30 dias de histórico. Grafana Cloud Free com 10 mil séries de métricas, 50 GB de logs, 50 GB de traces, 14 dias de retenção e 3 usuários.
