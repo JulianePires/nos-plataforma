@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getPublicEnv, parsePublicEnv, parseSentryEnv } from "./env";
+import {
+  getPublicEnv,
+  parseMetricsEnv,
+  parsePublicEnv,
+  parseSentryEnv,
+} from "./env";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -90,5 +95,126 @@ describe("parseSentryEnv", () => {
     expect(() =>
       parseSentryEnv({ VERCEL_ENV: "preview", NEXT_PUBLIC_SENTRY_DSN: "dsn" }),
     ).toThrow(/NEXT_PUBLIC_SENTRY_DSN/);
+  });
+});
+
+describe("parseMetricsEnv", () => {
+  const endpoint = "https://otlp-gateway-prod-us-east-0.grafana.net/otlp";
+  const headers = "Authorization=Basic c2VjcmV0";
+
+  it("fails naming OTEL_EXPORTER_OTLP_ENDPOINT in production without it", () => {
+    expect(() =>
+      parseMetricsEnv({
+        VERCEL_ENV: "production",
+        OTEL_EXPORTER_OTLP_ENDPOINT: undefined,
+        OTEL_EXPORTER_OTLP_HEADERS: headers,
+      }),
+    ).toThrow(/OTEL_EXPORTER_OTLP_ENDPOINT/);
+  });
+
+  it("fails naming OTEL_EXPORTER_OTLP_HEADERS in production without it", () => {
+    expect(() =>
+      parseMetricsEnv({
+        VERCEL_ENV: "production",
+        OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+        OTEL_EXPORTER_OTLP_HEADERS: undefined,
+      }),
+    ).toThrow(/OTEL_EXPORTER_OTLP_HEADERS/);
+  });
+
+  it("returns the endpoint and the environment in production when both are set", () => {
+    expect(
+      parseMetricsEnv({
+        VERCEL_ENV: "production",
+        OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+        OTEL_EXPORTER_OTLP_HEADERS: headers,
+      }),
+    ).toEqual({ endpoint, environment: "production" });
+  });
+
+  it.each([
+    ["preview", "preview"],
+    ["development", "development"],
+    [undefined, "development"],
+  ])(
+    "runs without metrics when VERCEL_ENV is %s and the endpoint is missing",
+    (vercelEnv, environment) => {
+      expect(
+        parseMetricsEnv({
+          VERCEL_ENV: vercelEnv,
+          OTEL_EXPORTER_OTLP_ENDPOINT: undefined,
+          OTEL_EXPORTER_OTLP_HEADERS: undefined,
+        }),
+      ).toEqual({ endpoint: undefined, environment });
+    },
+  );
+
+  it("treats an empty endpoint as absent outside production", () => {
+    expect(
+      parseMetricsEnv({
+        VERCEL_ENV: "preview",
+        OTEL_EXPORTER_OTLP_ENDPOINT: "",
+        OTEL_EXPORTER_OTLP_HEADERS: "",
+      }),
+    ).toEqual({ endpoint: undefined, environment: "preview" });
+  });
+
+  it("treats empty endpoint and headers as missing in production", () => {
+    expect(() =>
+      parseMetricsEnv({
+        VERCEL_ENV: "production",
+        OTEL_EXPORTER_OTLP_ENDPOINT: "",
+        OTEL_EXPORTER_OTLP_HEADERS: headers,
+      }),
+    ).toThrow(/OTEL_EXPORTER_OTLP_ENDPOINT/);
+    expect(() =>
+      parseMetricsEnv({
+        VERCEL_ENV: "production",
+        OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+        OTEL_EXPORTER_OTLP_HEADERS: "",
+      }),
+    ).toThrow(/OTEL_EXPORTER_OTLP_HEADERS/);
+  });
+
+  it.each(["http://localhost:4318", "https://collector.example.com"])(
+    "accepts %s as endpoint",
+    (value) => {
+      expect(
+        parseMetricsEnv({
+          VERCEL_ENV: "preview",
+          OTEL_EXPORTER_OTLP_ENDPOINT: value,
+          OTEL_EXPORTER_OTLP_HEADERS: undefined,
+        }).endpoint,
+      ).toBe(value);
+    },
+  );
+
+  it.each(["not-a-url", "ftp://collector.example.com"])(
+    "fails naming OTEL_EXPORTER_OTLP_ENDPOINT when it is %s",
+    (value) => {
+      expect(() =>
+        parseMetricsEnv({
+          VERCEL_ENV: "preview",
+          OTEL_EXPORTER_OTLP_ENDPOINT: value,
+          OTEL_EXPORTER_OTLP_HEADERS: undefined,
+        }),
+      ).toThrow(/OTEL_EXPORTER_OTLP_ENDPOINT/);
+    },
+  );
+
+  it("never leaks the headers value in the error message", () => {
+    let message = "";
+    try {
+      parseMetricsEnv({
+        VERCEL_ENV: "production",
+        OTEL_EXPORTER_OTLP_ENDPOINT: "not-a-url",
+        OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Basic SECRET",
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    expect(message).toMatch(/OTEL_EXPORTER_OTLP_ENDPOINT/);
+    expect(message).not.toContain("SECRET");
   });
 });

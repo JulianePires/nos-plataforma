@@ -11,6 +11,13 @@ vi.mock("../../../lib/supabase/server", () => ({
   createClient: () => Promise.resolve({ auth }),
 }));
 
+const metrics = vi.hoisted(() => ({
+  recordLogin: vi.fn(),
+  flushAfterResponse: vi.fn(),
+}));
+
+vi.mock("../../../lib/observability/metrics", () => metrics);
+
 function confirm(query: string, cookie?: string) {
   return GET(
     new NextRequest(`https://app.nos.dev/auth/confirm?${query}`, {
@@ -20,6 +27,8 @@ function confirm(query: string, cookie?: string) {
 }
 
 beforeEach(() => {
+  metrics.recordLogin.mockClear();
+  metrics.flushAfterResponse.mockClear();
   auth.verifyOtp.mockReset();
   auth.verifyOtp.mockResolvedValue({ data: {}, error: null });
 });
@@ -73,6 +82,35 @@ describe("GET /auth/confirm", () => {
       );
     },
   );
+});
+
+describe("GET /auth/confirm metrics", () => {
+  it("records exactly one magic_link success and no failure on the happy path", async () => {
+    await confirm("token_hash=abc&type=email");
+
+    expect(metrics.recordLogin).toHaveBeenCalledOnce();
+    expect(metrics.recordLogin).toHaveBeenCalledWith("magic_link", "success");
+    expect(metrics.flushAfterResponse).toHaveBeenCalledOnce();
+  });
+
+  it("records one magic_link failure when token_hash is missing", async () => {
+    await confirm("type=email");
+
+    expect(metrics.recordLogin).toHaveBeenCalledOnce();
+    expect(metrics.recordLogin).toHaveBeenCalledWith("magic_link", "failure");
+  });
+
+  it("records one magic_link failure when verifyOtp returns an error", async () => {
+    auth.verifyOtp.mockResolvedValue({
+      data: {},
+      error: { code: "otp_expired", status: 403 },
+    });
+
+    await confirm("token_hash=velho&type=email");
+
+    expect(metrics.recordLogin).toHaveBeenCalledOnce();
+    expect(metrics.recordLogin).toHaveBeenCalledWith("magic_link", "failure");
+  });
 });
 
 describe("GET /auth/confirm with the remembered next", () => {

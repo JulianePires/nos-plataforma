@@ -14,6 +14,17 @@ const redirect = vi.hoisted(() =>
 
 vi.mock("next/navigation", () => ({ redirect }));
 
+const metrics = vi.hoisted(() => ({
+  recordMagicLink: vi.fn(),
+  flushAfterResponse: vi.fn(),
+  timed: vi.fn((_action: string, fn: () => Promise<unknown>) => fn()),
+}));
+
+vi.mock("../../lib/observability/metrics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/observability/metrics")>()),
+  ...metrics,
+}));
+
 vi.mock("../../lib/supabase/server", () => ({
   createClient: () => Promise.resolve({ auth }),
 }));
@@ -31,6 +42,9 @@ function formWith(email: string) {
 }
 
 beforeEach(() => {
+  metrics.recordMagicLink.mockClear();
+  metrics.flushAfterResponse.mockClear();
+  metrics.timed.mockClear();
   requestHeaders.current = new Headers({ origin: "https://preview.nos.dev" });
   auth.signInWithOtp.mockReset();
   auth.signInWithOtp.mockResolvedValue({ data: {}, error: null });
@@ -96,6 +110,69 @@ describe("requestMagicLink", () => {
       error: "Informe um e-mail válido.",
     });
     expect(auth.signInWithOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe("requestMagicLink metrics", () => {
+  const ask = (email: string) =>
+    requestMagicLink({ status: "idle" }, formWith(email));
+
+  it("records invalid_email once for an invalid e-mail", async () => {
+    await ask("nao-e-email");
+
+    expect(metrics.recordMagicLink).toHaveBeenCalledOnce();
+    expect(metrics.recordMagicLink).toHaveBeenCalledWith("invalid_email");
+  });
+
+  it("records sent once when Supabase accepts the request", async () => {
+    await ask("cliente@nos.local");
+
+    expect(metrics.recordMagicLink).toHaveBeenCalledOnce();
+    expect(metrics.recordMagicLink).toHaveBeenCalledWith("sent");
+  });
+
+  it("records rate_limited when the send-frequency limit is hit", async () => {
+    auth.signInWithOtp.mockResolvedValue({
+      data: {},
+      error: { code: "over_email_send_rate_limit", status: 429 },
+    });
+
+    await ask("cliente@nos.local");
+
+    expect(metrics.recordMagicLink).toHaveBeenCalledOnce();
+    expect(metrics.recordMagicLink).toHaveBeenCalledWith("rate_limited");
+  });
+
+  it("records sent for an unknown e-mail (otp_disabled)", async () => {
+    auth.signInWithOtp.mockResolvedValue({
+      data: {},
+      error: { code: "otp_disabled", status: 422 },
+    });
+
+    await ask("ninguem@exemplo.com");
+
+    expect(metrics.recordMagicLink).toHaveBeenCalledOnce();
+    expect(metrics.recordMagicLink).toHaveBeenCalledWith("sent");
+  });
+
+  it("runs inside timed with the action name and flushes after the response", async () => {
+    await ask("cliente@nos.local");
+
+    expect(metrics.timed).toHaveBeenCalledOnce();
+    expect(metrics.timed.mock.calls[0]?.[0]).toBe("requestMagicLink");
+    expect(metrics.flushAfterResponse).toHaveBeenCalledOnce();
+  });
+});
+
+describe("signOut metrics", () => {
+  it("runs inside timed with the action name and flushes after the response", async () => {
+    auth.signOut.mockResolvedValue({ error: null });
+
+    await expect(signOut()).rejects.toThrow("NEXT_REDIRECT:/login");
+
+    expect(metrics.timed).toHaveBeenCalledOnce();
+    expect(metrics.timed.mock.calls[0]?.[0]).toBe("signOut");
+    expect(metrics.flushAfterResponse).toHaveBeenCalledOnce();
   });
 });
 

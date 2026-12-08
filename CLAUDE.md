@@ -24,3 +24,13 @@ O fluxo (requisito → UC → spec → BDD → TDD → review → PR), os agente
 
 ## Git
 - Branch: `feat|fix|chore/<sprint>-<slug>`. Conventional Commits em inglês. `Refs: NOS-<n>`.
+
+
+## Fluxo de Código
+
+- Remover imports, arquivos e métodos não utilizados.
+- Evitar repetições, extrair métodos repetidos, aplicar DRY.
+- Atualizar o arquivo TODO.md e, caso não exista, criar um com o os próximos passos, o que foi feito e o progresso atual.
+- Buscar atender à LGPD e boas práticas de segurança.
+- Priorizar recursos nativos a bibliotecas e dependências externas.
+- Se recursos de UI forem necessários, ver a possibilidade de solicitar criação na Seixu.

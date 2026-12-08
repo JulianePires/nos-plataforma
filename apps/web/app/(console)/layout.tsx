@@ -4,6 +4,10 @@ import { ConsoleShell } from "../../components/shell/console-shell";
 import { UserMenu } from "../../components/shell/user-menu";
 import { resolveAccess } from "../../features/auth/access";
 import { getCurrentUser } from "../../features/auth/queries";
+import {
+  flushAfterResponse,
+  recordAccessDenied,
+} from "../../lib/observability/metrics";
 import { PATHNAME_HEADER } from "../../lib/supabase/proxy";
 
 export default async function ConsoleLayout({
@@ -20,7 +24,11 @@ export default async function ConsoleLayout({
     role: user?.role ?? null,
     path: requestHeaders.get(PATHNAME_HEADER) ?? "/console",
   });
-  if (access !== "allow") redirect(access);
+  if (access !== "allow") {
+    recordAccessDenied("console", user?.role ?? null);
+    flushAfterResponse();
+    redirect(access);
+  }
   // resolveAccess only lets a signed-in user into the console; this narrows the type.
   if (!user) redirect("/login");
 

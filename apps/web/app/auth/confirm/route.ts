@@ -1,9 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { safeNext } from "../../../features/auth/safe-next";
+import {
+  flushAfterResponse,
+  recordLogin,
+} from "../../../lib/observability/metrics";
 import { NEXT_COOKIE, NEXT_COOKIE_PATH } from "../../../lib/supabase/proxy";
 import { createClient } from "../../../lib/supabase/server";
 
 export async function GET(request: NextRequest) {
+  flushAfterResponse();
   const { searchParams } = request.nextUrl;
   const tokenHash = searchParams.get("token_hash");
 
@@ -23,9 +28,11 @@ export async function GET(request: NextRequest) {
       );
       const response = NextResponse.redirect(new URL(next, request.url));
       response.cookies.delete({ name: NEXT_COOKIE, path: NEXT_COOKIE_PATH });
+      recordLogin("magic_link", "success");
       return response;
     }
   }
 
+  recordLogin("magic_link", "failure");
   return NextResponse.redirect(new URL("/login?error=link", request.url));
 }
