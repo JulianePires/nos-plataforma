@@ -21,13 +21,14 @@ O app publica métricas próprias pelo OpenTelemetry e dá para acompanhar, num 
 
 | Nome | Tipo | Atributos | Onde |
 | --- | --- | --- | --- |
-| `nos.auth.magic_link.requested` | counter | `result` (`sent`, `invalid_email`, `rate_limited`) | `requestMagicLink` |
+| `nos.auth.magic_link.requested` | counter | `result` (`sent`, `invalid_email`, `rate_limited`, `error`) | `requestMagicLink` |
 | `nos.auth.login` | counter | `method` (`magic_link`, `google`), `result` (`success`, `failure`) | `/auth/confirm` (e `/auth/callback` quando existir) |
 | `nos.access.denied` | counter | `area` (`console`, `portal`), `reason` (`no_session`, `role`) | layouts, a partir do `resolveAccess` |
 | `nos.server_action.duration` | histogram (ms) | `action` | wrapper fino para as ações de auth |
 
+- `result: error` cobre exceção e erro do Supabase que não seja `otp_disabled` nem limite de envio. O `otp_disabled` (e-mail sem conta) conta como `sent`, para a métrica não separar quem tem conta. A resposta ao usuário não muda. Decisão de 08/12, na revisão do PR #43.
 - Nunca usar e-mail, id de usuário ou URL completa como atributo: só valores de conjunto fechado, para não estourar as 10 mil séries do plano gratuito e não carregar dado pessoal.
-- `OTEL_SERVICE_NAME=nos-plataforma`; `deployment.environment` vem do `VERCEL_ENV`.
+- `service.name=nos-plataforma`; `deployment.environment.name` (nome atual da semantic conventions do OTel) vem do `VERCEL_ENV`.
 - Env: `OTEL_EXPORTER_OTLP_ENDPOINT` e `OTEL_EXPORTER_OTLP_HEADERS` (secretos, só servidor) no `.env.example` com valores fictícios; obrigatórios quando `VERCEL_ENV === "production"`.
 - Fora do repo (você): o dashboard e um alerta no Grafana, descritos no card manual de observabilidade.
 
@@ -41,7 +42,7 @@ Funcionalidade: Métricas do produto em produção
 
   Cenário: Login conta uma vez
     Dado o preview com o Grafana configurado
-    Quando a Ju entra pelo magic link
+    Quando o Ju entra pelo magic link
     Então "nos.auth.login" com method "magic_link" e result "success" aumenta em 1 no Grafana
 
   Cenário: Acesso negado por papel

@@ -4,6 +4,10 @@ import { PortalHeader } from "../../components/shell/portal-header";
 import { UserMenu } from "../../components/shell/user-menu";
 import { resolveAccess } from "../../features/auth/access";
 import { getCurrentUser } from "../../features/auth/queries";
+import {
+  flushAfterResponse,
+  recordAccessDenied,
+} from "../../lib/observability/metrics";
 import { PATHNAME_HEADER } from "../../lib/supabase/proxy";
 
 export default async function PortalLayout({
@@ -20,7 +24,11 @@ export default async function PortalLayout({
     role: user?.role ?? null,
     path: requestHeaders.get(PATHNAME_HEADER) ?? "/portal",
   });
-  if (access !== "allow") redirect(access);
+  if (access !== "allow") {
+    recordAccessDenied("portal", user?.role ?? null);
+    flushAfterResponse();
+    redirect(access);
+  }
   // resolveAccess only lets a signed-in user into the portal; this narrows the type.
   if (!user) redirect("/login");
 
