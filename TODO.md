@@ -16,11 +16,16 @@ Progresso e próximos passos da plataforma. Atualizado a cada card (regra do `CL
 - [x] Adoção dos plugins `nos-core` e `perfil-nextjs-supabase` (#40)
 
 ## Em andamento
-- [ ] NOS-20 · Métricas OpenTelemetry no Grafana Cloud (`feat/s1-otel-metrics`)
+- [ ] NOS-20 · Métricas OpenTelemetry no Grafana Cloud (`feat/s1-otel-metrics`, PR #43 com 20/20 arquivos, CI verde, comentários do Sourcery resolvidos)
   - [x] `metrics.ts` com os 4 instrumentos, env obrigatório em produção, integração na action, na rota de confirmação e nos layouts
-  - [ ] Prova no preview: os 4 instrumentos chegam ao Grafana, inclusive em função curta
+  - [x] Revisão: provider em `globalThis` (o build duplica o módulo), `result: error` no magic link, https obrigatório em produção
+  - [x] Diagnóstico nos logs da Vercel: `[metrics] enabled|disabled` e `[metrics] OTLP export failed: <motivo>`
+  - [ ] **Você:** corrigir `OTEL_EXPORTER_OTLP_HEADERS` (e o endpoint, se a região não bater) na Vercel, em Preview e Production. O preview de 08/12 responde `OTLP export failed: Unauthorized`. Valor certo: Grafana Cloud → stack → OpenTelemetry → Configure → gerar token com `metrics:write` → `Authorization=Basic <base64 de "instanceID:token">`, sem aspas
+  - [ ] Redeploy do preview do #43, disparar os eventos e conferir os logs (`get_runtime_logs`, retenção de 1 h no Hobby)
+  - [ ] Corrigir registro duplicado: `[metrics] enabled` aparece 2x na mesma requisição; o `registerMetrics` deve sair cedo se o provider já existe em `globalThis` (TDD). Só mexe em `metrics.ts` e `metrics.test.ts`, que já estão no PR
+  - [ ] Prova no Grafana (Explore, Prometheus, `job="nos-plataforma"`): os 4 instrumentos, função curta em até 2 min, `count({__name__=~"nos_.*"})` abaixo de 100
   - [ ] Dashboard "Nós · Produto" e alerta no Grafana (card manual)
-  - [ ] Cardinalidade abaixo de 100 séries
+  - [ ] Merge do #43 (squash) e apagar a branch, quando pedido
 
 ## Próximos passos
 - [ ] Fechamento da S1: conferir o alerta de erro novo do Sentry no e-mail
