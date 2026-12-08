@@ -22,7 +22,7 @@ Por padrão, toda tabela, view ou função criada em `public` fica acessível à
 
 ## Consequências
 - Esquecer o GRANT quebra a tela (erro de permissão), em vez de vazar dados: falha segura.
-- Cada migration fica um pouco maior; o `/review` confere a tripla RLS + policy + GRANT.
+- Cada migration fica um pouco maior; o `/nos-core:review` confere a tripla RLS + policy + GRANT.
 
 ## Fonte
 - https://supabase.com/docs/guides/api/securing-your-api
