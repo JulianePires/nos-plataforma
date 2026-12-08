@@ -132,7 +132,7 @@ describe("recordAccessDenied", () => {
 });
 
 describe("recordMagicLink", () => {
-  it.each(["sent", "invalid_email", "rate_limited"] as const)(
+  it.each(["sent", "invalid_email", "rate_limited", "error"] as const)(
     "counts %s in its own series",
     async (result) => {
       const { exporter, provider, instruments } = setup();
@@ -153,20 +153,42 @@ describe("recordMagicLink", () => {
 
 describe("magicLinkResult", () => {
   it.each([
-    ["over_email_send_rate_limit", "rate_limited"],
-    ["otp_disabled", "sent"],
-    ["", "sent"],
-    [undefined, "sent"],
-  ] as const)("maps error code %s to %s", (code, expected) => {
-    expect(magicLinkResult(code)).toBe(expected);
+    ["no error", null, "sent"],
+    ["otp_disabled (unknown e-mail)", { code: "otp_disabled" }, "sent"],
+    [
+      "over_email_send_rate_limit",
+      { code: "over_email_send_rate_limit" },
+      "rate_limited",
+    ],
+    ["an unexpected code", { code: "unexpected_failure" }, "error"],
+    ["the per-IP limit code", { code: "over_request_rate_limit" }, "error"],
+    ["an empty code", { code: "" }, "error"],
+    ["an error object without code", {}, "error"],
+  ] as const)("maps %s to %s", (_case, error, expected) => {
+    expect(magicLinkResult(error)).toBe(expected);
   });
 });
+
+// Controlled clock: the first read is the start (1000 ms), the second the end (1120 ms).
+async function withClock<T>(run: () => Promise<T>): Promise<T> {
+  const spy = vi
+    .spyOn(performance, "now")
+    .mockReturnValueOnce(1000)
+    .mockReturnValueOnce(1120);
+  try {
+    return await run();
+  } finally {
+    spy.mockRestore();
+  }
+}
 
 describe("timed", () => {
   it("records one duration point with the action and returns the value", async () => {
     const { exporter, provider, instruments } = setup();
 
-    const value = await instruments.timed("signOut", () => Promise.resolve(42));
+    const value = await withClock(() =>
+      instruments.timed("signOut", () => Promise.resolve(42)),
+    );
 
     expect(value).toBe(42);
     const pts = await points<Histogram>(
@@ -177,6 +199,7 @@ describe("timed", () => {
     expect(pts).toHaveLength(1);
     expect(pts[0]?.attributes).toEqual({ action: "signOut" });
     expect(pts[0]?.value.count).toBe(1);
+    expect(pts[0]?.value.sum).toBe(120);
   });
 
   it("records the duration and rethrows the same error when fn rejects", async () => {
@@ -184,7 +207,9 @@ describe("timed", () => {
     const boom = new Error("boom");
 
     await expect(
-      instruments.timed("requestMagicLink", () => Promise.reject(boom)),
+      withClock(() =>
+        instruments.timed("requestMagicLink", () => Promise.reject(boom)),
+      ),
     ).rejects.toBe(boom);
 
     const pts = await points<Histogram>(
@@ -195,6 +220,7 @@ describe("timed", () => {
     expect(pts).toHaveLength(1);
     expect(pts[0]?.attributes).toEqual({ action: "requestMagicLink" });
     expect(pts[0]?.value.count).toBe(1);
+    expect(pts[0]?.value.sum).toBe(120);
   });
 
   it("exports a short action on forceFlush without waiting for the interval", async () => {

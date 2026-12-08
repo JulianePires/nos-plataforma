@@ -16,7 +16,11 @@ import type { MetricsEnv } from "../env";
 // Grafana plan caps active series).
 export type LoginMethod = "magic_link" | "google";
 export type LoginResult = "success" | "failure";
-export type MagicLinkResult = "sent" | "invalid_email" | "rate_limited";
+export type MagicLinkResult =
+  | "sent"
+  | "invalid_email"
+  | "rate_limited"
+  | "error";
 export type AccessArea = Exclude<Area, "public">;
 export type ActionName = "requestMagicLink" | "signOut";
 
@@ -73,11 +77,14 @@ export function createInstruments(provider: MeterProvider | undefined) {
   };
 }
 
-// Only the send-frequency limit is told apart; an unknown e-mail counts as sent, as the user sees it.
+// An unknown e-mail (otp_disabled) counts as sent, so the metric never tells who has an account;
+// any other failure is an error, so an outage of the e-mail provider shows up in Grafana.
 export function magicLinkResult(
-  errorCode: string | undefined,
-): "sent" | "rate_limited" {
-  return errorCode === "over_email_send_rate_limit" ? "rate_limited" : "sent";
+  error: { code?: string } | null,
+): "sent" | "rate_limited" | "error" {
+  if (!error || error.code === "otp_disabled") return "sent";
+  if (error.code === "over_email_send_rate_limit") return "rate_limited";
+  return "error";
 }
 
 type MetricsState = {

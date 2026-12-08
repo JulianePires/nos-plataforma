@@ -122,6 +122,16 @@ describe("parseMetricsEnv", () => {
     ).toThrow(/OTEL_EXPORTER_OTLP_HEADERS/);
   });
 
+  it("fails naming OTEL_EXPORTER_OTLP_ENDPOINT when production uses http", () => {
+    expect(() =>
+      parseMetricsEnv({
+        VERCEL_ENV: "production",
+        OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector.example.com/otlp",
+        OTEL_EXPORTER_OTLP_HEADERS: headers,
+      }),
+    ).toThrow(/OTEL_EXPORTER_OTLP_ENDPOINT/);
+  });
+
   it("returns the endpoint and the environment in production when both are set", () => {
     expect(
       parseMetricsEnv({

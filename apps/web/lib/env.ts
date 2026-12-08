@@ -96,6 +96,19 @@ const metricsEnvSchema = z
     OTEL_EXPORTER_OTLP_ENDPOINT: emptyAsUnset(z.url({ protocol: /^https?$/ })),
     OTEL_EXPORTER_OTLP_HEADERS: emptyAsUnset(z.string()),
   })
+  .superRefine((env, ctx) => {
+    // The headers carry the Grafana token; plain http would expose it on the wire.
+    if (
+      env.VERCEL_ENV === "production" &&
+      env.OTEL_EXPORTER_OTLP_ENDPOINT?.startsWith("http:")
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["OTEL_EXPORTER_OTLP_ENDPOINT"],
+        message: "must use https in production",
+      });
+    }
+  })
   .superRefine(
     requiredInProduction([
       "OTEL_EXPORTER_OTLP_ENDPOINT",

@@ -7,8 +7,10 @@ const auth = vi.hoisted(() => ({
   verifyOtp: vi.fn(),
 }));
 
+const createClient = vi.hoisted(() => vi.fn());
+
 vi.mock("../../../lib/supabase/server", () => ({
-  createClient: () => Promise.resolve({ auth }),
+  createClient,
 }));
 
 const metrics = vi.hoisted(() => ({
@@ -27,6 +29,8 @@ function confirm(query: string, cookie?: string) {
 }
 
 beforeEach(() => {
+  createClient.mockReset();
+  createClient.mockResolvedValue({ auth });
   metrics.recordLogin.mockClear();
   metrics.flushAfterResponse.mockClear();
   auth.verifyOtp.mockReset();
@@ -107,6 +111,28 @@ describe("GET /auth/confirm metrics", () => {
     });
 
     await confirm("token_hash=velho&type=email");
+
+    expect(metrics.recordLogin).toHaveBeenCalledOnce();
+    expect(metrics.recordLogin).toHaveBeenCalledWith("magic_link", "failure");
+  });
+});
+
+describe("GET /auth/confirm when Supabase throws", () => {
+  it("records a login failure when verifyOtp rejects", async () => {
+    const boom = new Error("network");
+    auth.verifyOtp.mockRejectedValue(boom);
+
+    await expect(confirm("token_hash=abc&type=email")).rejects.toBe(boom);
+
+    expect(metrics.recordLogin).toHaveBeenCalledOnce();
+    expect(metrics.recordLogin).toHaveBeenCalledWith("magic_link", "failure");
+  });
+
+  it("records a login failure when createClient rejects", async () => {
+    const boom = new Error("cookies unavailable");
+    createClient.mockRejectedValue(boom);
+
+    await expect(confirm("token_hash=abc&type=email")).rejects.toBe(boom);
 
     expect(metrics.recordLogin).toHaveBeenCalledOnce();
     expect(metrics.recordLogin).toHaveBeenCalledWith("magic_link", "failure");

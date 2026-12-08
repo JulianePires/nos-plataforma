@@ -38,14 +38,20 @@ export async function requestMagicLink(
     // users can hit the send-frequency limit, so surfacing either would reveal who has an account.
     // The template links to {{ .RedirectTo }}, so each preview gets its own link; Supabase only
     // honours origins on its redirect allow list and falls back to the site URL otherwise.
-    const { error } = await supabase.auth.signInWithOtp({
-      email: parsed.data.email,
-      options: {
-        shouldCreateUser: false,
-        ...(origin && { emailRedirectTo: origin }),
-      },
-    });
-    recordMagicLink(magicLinkResult(error?.code));
+    let error: { code?: string } | null;
+    try {
+      ({ error } = await supabase.auth.signInWithOtp({
+        email: parsed.data.email,
+        options: {
+          shouldCreateUser: false,
+          ...(origin && { emailRedirectTo: origin }),
+        },
+      }));
+    } catch (thrown) {
+      recordMagicLink("error");
+      throw thrown;
+    }
+    recordMagicLink(magicLinkResult(error));
 
     return { status: "sent" };
   });

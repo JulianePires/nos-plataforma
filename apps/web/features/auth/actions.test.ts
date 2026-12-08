@@ -155,6 +155,29 @@ describe("requestMagicLink metrics", () => {
     expect(metrics.recordMagicLink).toHaveBeenCalledWith("sent");
   });
 
+  it("records error and still answers sent for an unexpected Supabase failure", async () => {
+    auth.signInWithOtp.mockResolvedValue({
+      data: {},
+      error: { code: "unexpected_failure", status: 500 },
+    });
+
+    const state = await ask("cliente@nos.local");
+
+    expect(state).toEqual({ status: "sent" });
+    expect(metrics.recordMagicLink).toHaveBeenCalledOnce();
+    expect(metrics.recordMagicLink).toHaveBeenCalledWith("error");
+  });
+
+  it("records error and rethrows when signInWithOtp rejects", async () => {
+    const boom = new Error("network");
+    auth.signInWithOtp.mockRejectedValue(boom);
+
+    await expect(ask("cliente@nos.local")).rejects.toBe(boom);
+
+    expect(metrics.recordMagicLink).toHaveBeenCalledOnce();
+    expect(metrics.recordMagicLink).toHaveBeenCalledWith("error");
+  });
+
   it("runs inside timed with the action name and flushes after the response", async () => {
     await ask("cliente@nos.local");
 
