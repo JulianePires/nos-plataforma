@@ -1,6 +1,6 @@
 "use client";
 
-// Descartável (NOS-19): prova do envio ao Sentry. Esta branch não vai para a main.
+// Descartável (NOS-19): prova do envio ao Sentry (envs rotacionadas). Esta branch não vai para a main.
 export default function SentryProof() {
   return (
     <main>

@@ -41,6 +41,7 @@ Nunca diga "pronto" sem check, lint, typecheck e testes verdes e sem eu ter vist
 - Formatação e lint sem tipos: Biome (`biome.json`). ESLint só com regras type-aware e o plugin do Next. Cada regra tem um dono só (tabela no ADR 0006): antes de ligar uma regra, veja se ela já existe na outra ferramenta.
 - Server Components por padrão; `"use client"` só com estado ou evento.
 - Estrutura: `apps/web/features/<módulo>/{components,actions.ts,queries.ts,schema.ts}`.
+- Sempre remova imports e código em desuso.
 
 ## Banco e segurança (não negociável)
 - Toda tabela nova nasce com RLS habilitada, policies, GRANT explícito só do que a tela usa (a API não expõe tabela nova sozinha, ADR 0007) e um teste pgTAP que prove o isolamento (cliente A não lê projeto B).
@@ -57,6 +58,7 @@ Nunca diga "pronto" sem check, lint, typecheck e testes verdes e sem eu ter vist
 - Decisão de stack, schema, segurança ou padrão novo → ADR em `docs/adr/NNNN-titulo.md` (use `/adr`).
 - Componente novo do Seixu → atualize `packages/seixu/README.md` (props, quando usar).
 - Atualize `docs/context/INDEX.md` quando criar uma área nova do código.
+- Crie um arquivo TODO.md caso não haja, se houver, sempre atualize ao final de cada iteração.
 
 ## Comandos
 - `bun run dev` · `bun run format` · `bun run check` · `bun run lint` · `bun run typecheck` · `bun run test` · `bun run test:e2e`
