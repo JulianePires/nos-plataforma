@@ -15,8 +15,10 @@ export default withSentryConfig(nextConfig, {
     deleteSourcemapsAfterUpload: true,
   },
   widenClientFileUpload: true,
-  // Same-origin route so ad blockers do not drop browser events; proxy.ts skips it.
-  tunnelRoute: "/monitoring",
+  // Same-origin route so ad blockers do not drop browser events; proxy.ts skips it. Production only:
+  // the SDK posts without cookies, so Vercel Authentication on previews redirects it to SSO (CORS error).
+  tunnelRoute:
+    process.env.VERCEL_ENV === "production" ? "/monitoring" : undefined,
   silent: !process.env.CI,
   telemetry: false,
 });
