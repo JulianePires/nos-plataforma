@@ -1,0 +1,85 @@
+{
+  "projeto": "nos-plataforma",
+  "perfis": ["nextjs-supabase"],
+  "idioma": {
+    "conversa": "pt-BR",
+    "codigo": "en",
+    "docs": "pt-BR"
+  },
+  "comandos": {
+    "format": "bun run format",
+    "check": "bun run check",
+    "lint": "bun run lint",
+    "typecheck": "bun run typecheck",
+    "test": "bun run test",
+    "e2e": "bun run test:e2e",
+    "db-test": "bunx supabase test db"
+  },
+  "pr": {
+    "maxArquivos": 20,
+    "baseBranch": "main",
+    "naoContam": [
+      "bun.lock",
+      "**/database.types.ts",
+      ".changeset/**",
+      "README.md",
+      "CLAUDE.md",
+      "docs/context/INDEX.md",
+      ".claude/**",
+      ".nos-ai.json"
+    ]
+  },
+  "rag": {
+    "namespace": "nos-plataforma",
+    "visibilidade": "shared",
+    "lerTambem": ["moldape-v2", "portfolio-juliane-pires-se"],
+    "incluir": [
+      "docs/**",
+      "apps/web/app/**",
+      "apps/web/features/**",
+      "apps/web/lib/**",
+      "apps/web/components/**",
+      "packages/**",
+      "supabase/migrations/**",
+      "supabase/tests/**",
+      "*.md"
+    ],
+    "ignorar": ["packages/db/src/database.types.ts"]
+  },
+  "pesquisa": {
+    "maxConsultasExternas": 8,
+    "validadeDias": 90
+  },
+  "qa": {
+    "baseUrl": "http://localhost:3000",
+    "iniciar": "bun run dev",
+    "preparar": "bunx supabase start",
+    "usuarios": {
+      "admin": {
+        "email": "admin@nos.local",
+        "login": "magic-link",
+        "caixaDeEntrada": "http://127.0.0.1:54324",
+        "origem": "supabase/seed.sql"
+      },
+      "equipe": {
+        "email": "equipe@nos.local",
+        "login": "magic-link",
+        "caixaDeEntrada": "http://127.0.0.1:54324",
+        "origem": "supabase/seed.sql"
+      },
+      "cliente": {
+        "email": "cliente@nos.local",
+        "login": "magic-link",
+        "caixaDeEntrada": "http://127.0.0.1:54324",
+        "origem": "supabase/seed.sql"
+      }
+    },
+    "viewports": ["390x844", "1280x800"],
+    "e2eDir": "apps/web/tests/e2e",
+    "evidencias": ".nos-qa",
+    "headless": false
+  },
+  "segredos": {
+    "permitidos": [".env.example"]
+  }
+}
