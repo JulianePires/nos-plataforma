@@ -42,7 +42,7 @@ Funcionalidade: Métricas do produto em produção
 
   Cenário: Login conta uma vez
     Dado o preview com o Grafana configurado
-    Quando a Ju entra pelo magic link
+    Quando o Ju entra pelo magic link
     Então "nos.auth.login" com method "magic_link" e result "success" aumenta em 1 no Grafana
 
   Cenário: Acesso negado por papel
