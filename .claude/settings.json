@@ -14,7 +14,10 @@
       "Bash(git log:*)",
       "Bash(git branch:*)",
       "Bash(rg:*)",
-      "mcp__context7"
+      "mcp__context7",
+      "Bash(bun run test:e2e:*)",
+      "mcp__plugin_nos-core_nos-rag",
+      "mcp__plugin_nos-core_playwright"
     ],
     "ask": [
       "Bash(git commit:*)",
@@ -47,5 +50,17 @@
       "Bash(npx supabase link:*)",
       "mcp__supabase__apply_migration"
     ]
+  },
+  "extraKnownMarketplaces": {
+    "nos-ai": {
+      "source": {
+        "source": "github",
+        "repo": "JulianePires/nos-ai-kit"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "nos-core@nos-ai": true,
+    "perfil-nextjs-supabase@nos-ai": true
   }
 }

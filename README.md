@@ -37,6 +37,6 @@ docs/                        ADRs, specs por sprint, índice de contexto
 ## Trabalhando com o Claude Code
 - Regras do projeto: [`CLAUDE.md`](CLAUDE.md)
 - O que ler para cada tarefa: [`docs/context/INDEX.md`](docs/context/INDEX.md)
-- Fluxo por card: `/card <spec>` → aprovar o plano → `/tdd` → `/review` → `/pr`
+- Fluxo por card: `/nos-core:card <spec>` → aprovar o plano → `/nos-core:tdd` → `/nos-core:review` → `/nos-core:pr`
 - Specs da sprint atual: [`docs/specs/S0/`](docs/specs/S0/)
 - Decisões: [`docs/adr/`](docs/adr/)
