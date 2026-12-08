@@ -17,3 +17,19 @@ describe("proxy matcher", () => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
   });
 });
+
+describe("proxy matcher and the Sentry tunnel", () => {
+  it.each(["/monitoring", "/monitoring/", "/monitoring?o=1&p=2"])(
+    "skips the tunnel %s",
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+    },
+  );
+
+  it.each(["/monitoring-dashboard", "/console/monitoring"])(
+    "still runs on %s",
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+    },
+  );
+});

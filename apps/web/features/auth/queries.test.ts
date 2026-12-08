@@ -22,6 +22,10 @@ vi.mock("../../lib/supabase/server", () => ({
   createClient: () => Promise.resolve(supabase.client),
 }));
 
+const identifyUser = vi.hoisted(() => vi.fn());
+
+vi.mock("../../lib/observability/sentry", () => ({ identifyUser }));
+
 beforeEach(() => {
   vi.clearAllMocks();
   supabase.query.select.mockReturnValue(supabase.query);
@@ -37,6 +41,7 @@ describe("getCurrentUser", () => {
 
     await expect(getCurrentUser()).resolves.toBeNull();
     expect(supabase.client.from).not.toHaveBeenCalled();
+    expect(identifyUser).toHaveBeenCalledWith(null);
   });
 
   it("reads the signed-in user's own profile", async () => {
@@ -58,6 +63,7 @@ describe("getCurrentUser", () => {
     expect(supabase.query.select).toHaveBeenCalledWith("id, full_name, role");
     expect(supabase.query.eq).toHaveBeenCalledWith("id", "user-1");
     expect(supabase.client.auth.getSession).not.toHaveBeenCalled();
+    expect(identifyUser).toHaveBeenCalledWith("user-1");
   });
 
   it("treats a session without a readable profile as signed out", async () => {
