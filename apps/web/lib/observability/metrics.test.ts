@@ -5,6 +5,7 @@ import {
   InMemoryMetricExporter,
   type MeterProvider,
   PeriodicExportingMetricReader,
+  type ResourceMetrics,
 } from "@opentelemetry/sdk-metrics";
 import { after } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +16,8 @@ import {
   type LoginMethod,
   type LoginResult,
   magicLinkResult,
+  registerMetrics,
+  withExportLogging,
 } from "./metrics";
 
 vi.mock("next/server", () => ({ after: vi.fn() }));
@@ -68,6 +71,8 @@ async function points<T = number>(
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   Reflect.deleteProperty(globalThis, Symbol.for("nos.metrics"));
 });
 
@@ -390,5 +395,107 @@ describe("flushAfterResponse", () => {
     fresh.flushAfterResponse();
 
     expect(freshAfter).not.toHaveBeenCalled();
+  });
+});
+
+describe("registerMetrics diagnostics", () => {
+  it("logs once that metrics are disabled and names the missing variable", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    registerMetrics({ endpoint: undefined, environment: "preview" });
+
+    expect(info).toHaveBeenCalledOnce();
+    const message = String(info.mock.calls[0]?.[0]);
+    expect(message).toContain("[metrics] disabled");
+    expect(message).toContain("OTEL_EXPORTER_OTLP_ENDPOINT");
+  });
+
+  it("logs once that metrics are enabled with the environment, without the endpoint or headers", () => {
+    vi.stubEnv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Basic SECRET");
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    registerMetrics({
+      endpoint: "https://x.test/otlp",
+      environment: "preview",
+    });
+
+    expect(info).toHaveBeenCalledOnce();
+    const message = String(info.mock.calls[0]?.[0]);
+    expect(message).toContain("[metrics] enabled");
+    expect(message).toContain("preview");
+    expect(message).not.toContain("https://x.test/otlp");
+    expect(message).not.toContain("SECRET");
+  });
+});
+
+describe("withExportLogging", () => {
+  const metrics = {} as ResourceMetrics;
+
+  function fakeExporter(result: { code: number; error?: Error }) {
+    return {
+      export: vi.fn((_m: ResourceMetrics, done: (r: typeof result) => void) => {
+        done(result);
+      }),
+      forceFlush: vi.fn(() => Promise.resolve()),
+      shutdown: vi.fn(() => Promise.resolve()),
+      selectAggregationTemporality: vi.fn(() => 1),
+    };
+  }
+
+  const wrap = (inner: ReturnType<typeof fakeExporter>) =>
+    withExportLogging(inner);
+
+  it("warns once with the error and passes the same failed result through", () => {
+    vi.stubEnv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Basic SECRET");
+    const errorLog = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const failed = { code: 1, error: new Error("401 Unauthorized") };
+    const done = vi.fn();
+
+    wrap(fakeExporter(failed)).export(metrics, done);
+
+    expect(done).toHaveBeenCalledOnce();
+    expect(done.mock.calls[0]?.[0]).toBe(failed);
+    expect(errorLog).toHaveBeenCalledOnce();
+    const message = String(errorLog.mock.calls[0]?.[0]);
+    expect(message).toContain("[metrics] OTLP export failed");
+    expect(message).toContain("401 Unauthorized");
+    expect(message).not.toContain("SECRET");
+  });
+
+  it("stays silent on success and passes the same result through", () => {
+    const errorLog = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const ok = { code: 0 };
+    const done = vi.fn();
+
+    wrap(fakeExporter(ok)).export(metrics, done);
+
+    expect(done).toHaveBeenCalledOnce();
+    expect(done.mock.calls[0]?.[0]).toBe(ok);
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
+  it("delegates forceFlush and shutdown to the inner exporter", async () => {
+    const inner = fakeExporter({ code: 0 });
+    const wrapped = wrap(inner);
+
+    await wrapped.forceFlush();
+    await wrapped.shutdown();
+
+    expect(inner.forceFlush).toHaveBeenCalledOnce();
+    expect(inner.shutdown).toHaveBeenCalledOnce();
+  });
+
+  it("delegates selectAggregationTemporality when the inner exporter has it", () => {
+    const inner = fakeExporter({ code: 0 });
+    const wrapped = wrap(inner);
+
+    const value = wrapped.selectAggregationTemporality?.(0 as never);
+
+    expect(inner.selectAggregationTemporality).toHaveBeenCalledOnce();
+    expect(value).toBe(1);
   });
 });

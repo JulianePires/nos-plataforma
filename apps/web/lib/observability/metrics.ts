@@ -6,6 +6,7 @@ import {
   MeterProvider,
   type MetricReader,
   PeriodicExportingMetricReader,
+  type PushMetricExporter,
 } from "@opentelemetry/sdk-metrics";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import { after } from "next/server";
@@ -105,15 +106,45 @@ function instruments() {
 // Node runtime only, called from register(). The provider stays off the OTel global API:
 // Sentry registers its tracer through another copy of @opentelemetry/api.
 export function registerMetrics({ endpoint, environment }: MetricsEnv): void {
-  if (!endpoint) return;
+  if (!endpoint) {
+    // biome-ignore lint/suspicious/noConsole: one status line per cold start, to tell from the Vercel logs whether metrics are on.
+    console.info("[metrics] disabled: OTEL_EXPORTER_OTLP_ENDPOINT not set");
+    return;
+  }
   const provider = createMeterProvider({
     environment,
     reader: new PeriodicExportingMetricReader({
       // Reads OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_HEADERS itself.
-      exporter: new OTLPMetricExporter(),
+      exporter: withExportLogging(new OTLPMetricExporter()),
     }),
   });
   store[STATE] = { provider, instruments: createInstruments(provider) };
+  // biome-ignore lint/suspicious/noConsole: one status line per cold start, to tell from the Vercel logs whether metrics are on.
+  console.info(`[metrics] enabled (${environment})`);
+}
+
+// OpenTelemetry drops failed exports silently; an error log (never the headers) makes a wrong
+// endpoint or token visible in the Vercel logs and, through Sentry, as a log there too.
+export function withExportLogging(
+  exporter: PushMetricExporter,
+): PushMetricExporter {
+  const selectAggregationTemporality =
+    exporter.selectAggregationTemporality?.bind(exporter);
+  return {
+    export(metrics, resultCallback) {
+      exporter.export(metrics, (result) => {
+        if (result.error) {
+          console.error(
+            `[metrics] OTLP export failed: ${result.error.message}`,
+          );
+        }
+        resultCallback(result);
+      });
+    },
+    forceFlush: () => exporter.forceFlush(),
+    shutdown: () => exporter.shutdown(),
+    ...(selectAggregationTemporality && { selectAggregationTemporality }),
+  };
 }
 
 export function recordLogin(method: LoginMethod, result: LoginResult): void {
